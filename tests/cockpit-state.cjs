@@ -105,3 +105,17 @@ test('Scientist is a distinct home board and legacy Overview routes resolve to i
   assert.equal(h.run('organAt("https://evil.test/PyAutoScientist/")'), null);
   assert.ok(!html.includes('<main id="overview"'));
 });
+
+test('Homeostasis has a route but is never an organ', () => {
+  const h=harness();
+  vm.runInContext(script.slice(script.indexOf('// ---- one-window board navigation ----'), script.indexOf('function setRoute(')), h.ctx);
+  // Its page sits inside Brain's site, so the more specific path must win.
+  assert.equal(h.run('organAt(BASE + "PyAutoBrain/homeostasis/shifts/x.html").organ'), 'Homeostasis');
+  assert.equal(h.run('organAt(BASE + "PyAutoBrain/").organ'), 'Brain');
+  assert.equal(h.run('organAt(BASE + "PyAutoBrain/homeostasis.json").organ'), 'Brain');
+  assert.equal(h.run('routeHash(PROCESSES[0])'), '#homeostasis');
+  assert.equal(h.run('boardUrl(PROCESSES[0])'), 'https://pyautolabs.github.io/PyAutoBrain/homeostasis/');
+  assert.equal(h.run('ORGANS.length'), 14);
+  assert.equal(h.run('ORGANS.some(o => o.organ === "Homeostasis" || PROCESSES.includes(o))'), false);
+  assert.equal(h.run('BOARDS[0].organ + BOARDS[14].organ + BOARDS[15].organ'), 'ScientistGutHomeostasis');
+});
