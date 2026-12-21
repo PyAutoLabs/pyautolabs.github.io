@@ -108,6 +108,11 @@
   .board-link[aria-current="page"] { background: var(--bg); color: var(--brand); border-color: var(--brand); }
   .organ-icon { font-size: 1.55rem; line-height: 1.25; }
   .board-link .dot { position: absolute; right: 9px; top: 8px; width: 8px; height: 8px; }
+  .process-nav .nav-scroll { display: flex; align-items: center; justify-content: center; gap: 0.6rem; padding-block: 0.15rem; }
+  .process-nav ul { margin: 0; }
+  .process-nav .board-link { flex-direction: row; min-height: 44px; gap: 0.4rem; }
+  .process-nav .organ-icon { font-size: 1.15rem; }
+  #process-heading { color: var(--text-soft); font-size: 0.75rem; font-weight: 600; }
   .nav-hint { text-align: right; color: var(--text-soft); font-size: 0.7rem; padding: 0 0.75rem 0.2rem; }
   .view { flex: 1; min-height: 0; min-width: 0; }
   #board-view { display: flex; flex-direction: column; padding: 0; }
@@ -157,6 +162,9 @@
   <div class="nav-scroll" id="nav-scroll"><ul id="board-nav"></ul></div>
   <p class="nav-hint" id="nav-hint" hidden>Scroll for more boards →</p>
 </nav>
+<nav class="board-nav process-nav" aria-labelledby="process-heading">
+  <div class="nav-scroll"><span id="process-heading">Physiology</span><ul id="process-nav"></ul></div>
+</nav>
 </header>
 
 <main id="board-view" class="view" aria-labelledby="board-heading">
@@ -192,7 +200,12 @@ const ORGANS = [
 ];
 // Scientist is the home board, not a monitored organ (no recursive aggregate).
 const SCIENTIST = { organ: "Scientist", icon: "🔭", repo: "PyAutoScientist", feed: null };
-const BOARDS = [SCIENTIST, ...ORGANS];
+// Processes work across organs and publish their own page. They have a route but
+// no status feed, so they never count towards the overall status.
+const PROCESSES = [
+  { organ: "Homeostasis", icon: "🌡️", repo: "PyAutoBrain/homeostasis", feed: null },
+];
+const BOARDS = [SCIENTIST, ...ORGANS, ...PROCESSES];
 const POLL_MS = 60000;
 const STATUSES = ["green", "yellow", "red", "stale", "grey"];
 const SEVERITIES = ["red", "yellow", "info"];
@@ -356,7 +369,8 @@ function organAt(url) {
   try {
     const u = new URL(url);
     if (u.origin !== BOARD_ORIGIN || u.username || u.password) return null;
-    return BOARDS.find(o => u.pathname === '/' + o.repo || u.pathname.startsWith('/' + o.repo + '/')) || null;
+    // A process page sits inside an organ's site, so it is matched first.
+    return [...PROCESSES, ...BOARDS].find(o => u.pathname === '/' + o.repo || u.pathname.startsWith('/' + o.repo + '/')) || null;
   } catch (e) { return null; }
 }
 function plainClick(e) {
@@ -377,8 +391,10 @@ function revealSelection() {
   updateOverflowHint();
 }
 function initNavigation() {
-  document.getElementById('board-nav').innerHTML = BOARDS.map(o =>
-    `<li><a class="board-link" href="${routeHash(o)}" data-board="${o.organ}"><span class="organ-icon" aria-hidden="true">${o.icon}</span><span>${o.organ}</span>${o === SCIENTIST ? '' : '<span class="dot" aria-hidden="true"></span><span class="sr-only nav-status"></span>'}</a></li>`).join('');
+  const links = boards => boards.map(o =>
+    `<li><a class="board-link" href="${routeHash(o)}" data-board="${o.organ}"><span class="organ-icon" aria-hidden="true">${o.icon}</span><span>${o.organ}</span>${ORGANS.includes(o) ? '<span class="dot" aria-hidden="true"></span><span class="sr-only nav-status"></span>' : ''}</a></li>`).join('');
+  document.getElementById('board-nav').innerHTML = links([SCIENTIST, ...ORGANS]);
+  document.getElementById('process-nav').innerHTML = links(PROCESSES);
   document.addEventListener('click', e => {
     const a = e.target.closest('a[data-board]');
     if (!a || !plainClick(e)) return;
@@ -399,7 +415,7 @@ function updateNavigation() {
     const selected = o ? o === selectedOrgan : selectedOrgan === null;
     if (selected) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
-    if (!o || o === SCIENTIST) return;
+    if (!ORGANS.includes(o)) return;
     const status = effective(o);
     const v = viewFor(o);
     const description = v.reason ? v.reason + (v.sourceStatus ? ' · last known ' + v.sourceStatus : '') : status;
